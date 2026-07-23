@@ -1,0 +1,43 @@
+# Base configuration. Override via CLI flags, examples/config.local.yaml, or .env.
+rule_version: "2026.07.1"
+
+connection:
+  server: ""
+  database: ""
+  driver: "ODBC Driver 18 for SQL Server"
+  connection_timeout_seconds: 30
+  query_timeout_seconds: 120
+
+authentication:
+  mode: interactive_browser   # interactive_browser | azure_cli
+  tenant_id: null
+  client_id: null
+
+scan:
+  include_schemas: ["*"]
+  exclude_schemas: ["sys", "INFORMATION_SCHEMA"]
+  include_tables: ["*"]
+  exclude_tables: []
+  include_views: false
+
+sampling:
+  enabled: true
+  default_rows: 500
+  maximum_rows: 5000
+  maximum_columns_per_query: 10
+  maximum_text_length: 500
+  include_nulls: false
+  store_samples: false
+
+detection:
+  fuzzy_match_threshold: 85
+  minimum_regex_match_percentage: 60
+  confidence_threshold: 50
+
+security:
+  allow_masked_examples: false
+  store_raw_values: false
+  log_sql_queries: false
+
+output:
+  formats: ["csv", "json", "html"]

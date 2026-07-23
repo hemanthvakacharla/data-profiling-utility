@@ -1,0 +1,77 @@
+# Regex value patterns for PII. `validator` links to validators.VALIDATOR_REGISTRY.
+# A regex match alone never confirms a classification; it feeds scoring and is
+# gated by minimum_match_percentage and (where present) the validator.
+version: "2026.07.1"
+patterns:
+  EMAIL_ADDRESS:
+    rule_id: REGEX-PII-EMAIL-001
+    classification: DIRECT_PII
+    pattern: '^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$'
+    validator: email
+    minimum_match_percentage: 70
+  PHONE_NUMBER:
+    rule_id: REGEX-PII-PHONE-001
+    classification: DIRECT_PII
+    pattern: '^\+?[\d\s().\-]{7,20}$'
+    validator: phone
+    minimum_match_percentage: 70
+  SSN:
+    rule_id: REGEX-PII-SSN-001
+    classification: SENSITIVE_PII
+    pattern: '^\d{3}-?\d{2}-?\d{4}$'
+    validator: ssn
+    minimum_match_percentage: 80
+  CREDIT_CARD_NUMBER:
+    rule_id: REGEX-PII-CC-001
+    classification: FINANCIAL_INFORMATION
+    pattern: '^(?:\d[ \-]?){13,19}$'
+    validator: credit_card
+    minimum_match_percentage: 80
+  ROUTING_NUMBER:
+    rule_id: REGEX-PII-ROUTE-001
+    classification: FINANCIAL_INFORMATION
+    pattern: '^\d{9}$'
+    validator: routing_number
+    minimum_match_percentage: 80
+  ZIP_CODE:
+    rule_id: REGEX-PII-ZIP-001
+    classification: LOCATION_INFORMATION
+    pattern: '^\d{5}(?:-\d{4})?$'
+    validator: null
+    minimum_match_percentage: 80
+  IP_ADDRESS:
+    rule_id: REGEX-PII-IP-001
+    classification: ONLINE_IDENTIFIER
+    pattern: '^(?=.*[.:])[0-9a-fA-F:.]{3,45}$'
+    validator: ip_address
+    minimum_match_percentage: 80
+  DATE_OF_BIRTH:
+    rule_id: REGEX-PII-DATE-001
+    classification: SENSITIVE_PII
+    pattern: '^(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4})$'
+    validator: date_of_birth
+    minimum_match_percentage: 70
+  URL:
+    rule_id: REGEX-PII-URL-001
+    classification: ONLINE_IDENTIFIER
+    pattern: '^https?://[^\s]+$'
+    validator: null
+    minimum_match_percentage: 70
+  GEOLOCATION:
+    rule_id: REGEX-PII-GEO-001
+    classification: LOCATION_INFORMATION
+    pattern: '^-?\d{1,3}\.\d{3,},\s*-?\d{1,3}\.\d{3,}$'
+    validator: geolocation
+    minimum_match_percentage: 70
+  PASSPORT_NUMBER:
+    rule_id: REGEX-PII-PASSPORT-001
+    classification: SENSITIVE_PII
+    pattern: '^[A-Z][0-9]{7,8}$'
+    validator: null
+    minimum_match_percentage: 70
+  DRIVERS_LICENSE:
+    rule_id: REGEX-PII-DL-001
+    classification: SENSITIVE_PII
+    pattern: '^[A-Z0-9]{6,12}$'
+    validator: null
+    minimum_match_percentage: 60

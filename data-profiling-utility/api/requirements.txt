@@ -1,0 +1,7 @@
+fastapi>=0.109
+uvicorn[standard]>=0.27
+pydantic>=2.5
+pydantic-settings>=2.1
+msal>=1.28
+itsdangerous>=2.1
+# engine (installed via: pip install -e ../../standalone-phi-pii-profiler)

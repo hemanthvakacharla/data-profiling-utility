@@ -1,0 +1,73 @@
+# Transparent additive scoring. Final score normalized to 0-100.
+version: "2026.07.1"
+
+weights:
+  exact_column_name_match: 30
+  fuzzy_column_name_match: 15
+  name_only_type: 20              # type has no value pattern; the name is the only obtainable evidence
+  regex_match: 20
+  validator_pass: 20
+  datatype_match: 5
+  high_match_percentage: 10       # applied when regex_match_pct >= high_match_percentage_threshold
+  cross_column_context: 10
+
+penalties:
+  small_sample: -10               # applied when sample_count < small_sample_threshold
+  low_match_percentage: -15       # regex present but below its minimum_match_percentage
+  validator_failure: -25
+  generic_id_name: -20            # column name is a bare generic id (id, code, num...)
+  conflicting_evidence: -20       # name says type A, values validate as type B / fail
+
+thresholds:
+  small_sample_threshold: 100
+  high_match_percentage_threshold: 80
+
+confidence_bands:
+  - {min: 90, band: EXTREMELY_LIKELY}
+  - {min: 75, band: HIGH}
+  - {min: 50, band: PROBABLE}
+  - {min: 25, band: POSSIBLE}
+  - {min: 0,  band: UNLIKELY}
+
+# Baseline privacy risk per sensitive_type (overridable). Cross-column context can escalate.
+privacy_risk:
+  SSN: CRITICAL
+  CREDIT_CARD_NUMBER: CRITICAL
+  BANK_ACCOUNT_NUMBER: CRITICAL
+  PATIENT_ID: HIGH
+  MEDICAL_RECORD_NUMBER: HIGH
+  MEMBER_ID: HIGH
+  SUBSCRIBER_ID: HIGH
+  CLAIM_ID: HIGH
+  ENCOUNTER_ID: HIGH
+  NPI: MEDIUM
+  DIAGNOSIS: HIGH
+  PROCEDURE: MEDIUM
+  MEDICATION: HIGH
+  LAB_RESULT: HIGH
+  CLINICAL_NOTES: HIGH
+  DATE_OF_BIRTH: HIGH
+  POSTAL_ADDRESS: HIGH
+  EMAIL_ADDRESS: HIGH
+  PHONE_NUMBER: HIGH
+  PASSPORT_NUMBER: HIGH
+  DRIVERS_LICENSE: HIGH
+  TAX_ID: HIGH
+  ROUTING_NUMBER: MEDIUM
+  PERSON_NAME: HIGH
+  EMPLOYEE_ID: MEDIUM
+  CUSTOMER_ID: MEDIUM
+  IP_ADDRESS: MEDIUM
+  DEVICE_ID: MEDIUM
+  ZIP_CODE: MEDIUM
+  AGE: MEDIUM
+  USERNAME: MEDIUM
+  GEOLOCATION: HIGH
+
+# Recommended action per privacy risk level (advisory).
+recommended_actions:
+  CRITICAL: [RESTRICT_ACCESS, ENCRYPT, TOKENIZE, MASK_IN_NON_PRODUCTION]
+  HIGH: [RESTRICT_ACCESS, APPLY_SENSITIVITY_LABEL, MASK_IN_NON_PRODUCTION]
+  MEDIUM: [REVIEW_WITH_DATA_STEWARD, MASK_IN_NON_PRODUCTION]
+  LOW: [VALIDATE_CLASSIFICATION]
+  INFORMATIONAL: [NO_ACTION]

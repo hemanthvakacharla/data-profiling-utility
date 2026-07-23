@@ -1,0 +1,40 @@
+# Regex value patterns for PHI. Format checks only — format validity never
+# confirms a real medical code / identifier.
+version: "2026.07.1"
+patterns:
+  NPI:
+    rule_id: REGEX-PHI-NPI-001
+    classification: PHI
+    pattern: '^\d{10}$'
+    validator: npi
+    minimum_match_percentage: 80
+  MEDICAL_RECORD_NUMBER:
+    rule_id: REGEX-PHI-MRN-001
+    classification: PHI
+    pattern: '^[A-Z]{0,3}\d{6,12}$'
+    validator: null
+    minimum_match_percentage: 60
+  MEMBER_ID:
+    rule_id: REGEX-PHI-MEMBER-001
+    classification: PHI
+    pattern: '^[A-Z]{0,4}\d{6,12}$'
+    validator: null
+    minimum_match_percentage: 60
+  CLAIM_ID:
+    rule_id: REGEX-PHI-CLAIM-001
+    classification: PHI
+    pattern: '^[A-Z0-9]{8,20}$'
+    validator: null
+    minimum_match_percentage: 60
+  DIAGNOSIS:
+    rule_id: REGEX-PHI-ICD10-001
+    classification: HEALTH_INFORMATION
+    pattern: '^[A-TV-Z]\d{2}(?:\.\d{1,4})?$'
+    validator: icd10
+    minimum_match_percentage: 70
+  PROCEDURE:
+    rule_id: REGEX-PHI-CPT-001
+    classification: HEALTH_INFORMATION
+    pattern: '^\d{4}[0-9A-Z]$'
+    validator: cpt
+    minimum_match_percentage: 70

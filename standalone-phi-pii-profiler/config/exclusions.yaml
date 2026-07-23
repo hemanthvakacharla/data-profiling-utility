@@ -1,0 +1,21 @@
+# Columns/data types never sampled, and columns whose names should be skipped.
+version: "2026.07.1"
+
+# SQL data types that are never sampled (binary/large-object/unsupported).
+never_sample_types:
+  - varbinary
+  - binary
+  - image
+  - geography
+  - geometry
+  - hierarchyid
+  - xml
+  - sql_variant
+  - rowversion
+  - timestamp
+
+# Column name globs to exclude from sampling entirely (case-insensitive substrings).
+exclude_column_substrings: []
+
+# Fully excluded schema.table.column identifiers (exact, case-insensitive).
+exclude_columns: []

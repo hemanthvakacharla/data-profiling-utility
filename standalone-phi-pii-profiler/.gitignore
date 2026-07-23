@@ -1,0 +1,17 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+# Never commit scan output (may reference where sensitive data lives)
+output/*
+!output/.gitkeep
+tests/synthetic_data/*.csv

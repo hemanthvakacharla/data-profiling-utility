@@ -1,0 +1,137 @@
+# Column-name detection rules. Each entry: sensitive_type -> tokens + metadata.
+# Matching is done on normalized tokens (see name_detector.normalize_column_name).
+# generic_id names get a scoring penalty and never yield high confidence alone.
+version: "2026.07.1"
+
+generic_id_tokens: ["id", "key", "code", "num", "number", "no", "seq", "idx", "ref", "ver", "record"]
+
+rules:
+  PERSON_NAME:
+    classification: DIRECT_PII
+    rule_id: NAME-PII-001
+    tokens: [name, firstname, first name, fname, lastname, last name, lname, middlename, middle name, mname, fullname, full name, surname, givenname, given name, maidenname, patientname, patient name, membername, contactname, providername, provider name]
+  EMAIL_ADDRESS:
+    classification: DIRECT_PII
+    rule_id: NAME-PII-002
+    tokens: [email, email address, emailaddr, mail id, e mail, mailid, useremail, contactemail]
+  PHONE_NUMBER:
+    classification: DIRECT_PII
+    rule_id: NAME-PII-003
+    tokens: [phone, telephone, mobile, cell, cellphone, phone number, phonenum, fax, contact number, mobileno, phoneno]
+  POSTAL_ADDRESS:
+    classification: LOCATION_INFORMATION
+    rule_id: NAME-PII-004
+    tokens: [address, street, addr, address line, addressline, mailing address, home address, residence, street address]
+  ZIP_CODE:
+    classification: LOCATION_INFORMATION
+    rule_id: NAME-PII-005
+    tokens: [zip, zipcode, zip code, postal, postalcode, postal code, postcode]
+  DATE_OF_BIRTH:
+    classification: SENSITIVE_PII
+    rule_id: NAME-PII-006
+    tokens: [dob, date of birth, birthdate, birth date, birthday, dateofbirth, memberdob, patientdob]
+  AGE:
+    classification: QUASI_IDENTIFIER
+    rule_id: NAME-PII-007
+    tokens: [age, patient age, memberage]
+  SSN:
+    classification: SENSITIVE_PII
+    rule_id: NAME-PII-008
+    tokens: [ssn, social security, social security number, ssno, socialsecurity, taxpayer id]
+  PASSPORT_NUMBER:
+    classification: SENSITIVE_PII
+    rule_id: NAME-PII-009
+    tokens: [passport, passport number, passportno]
+  DRIVERS_LICENSE:
+    classification: SENSITIVE_PII
+    rule_id: NAME-PII-010
+    tokens: [dl, drivers license, driver license, license number, dlnumber, driverslicense, dlno]
+  EMPLOYEE_ID:
+    classification: BUSINESS_IDENTIFIER
+    rule_id: NAME-PII-011
+    tokens: [employee id, empid, employeeid, staff id, worker id, emp no]
+  CUSTOMER_ID:
+    classification: BUSINESS_IDENTIFIER
+    rule_id: NAME-PII-012
+    tokens: [customer id, custid, customerid, client id, clientid, account id]
+  TAX_ID:
+    classification: SENSITIVE_PII
+    rule_id: NAME-PII-013
+    tokens: [tax id, tin, taxid, ein, tax identification]
+  BANK_ACCOUNT_NUMBER:
+    classification: FINANCIAL_INFORMATION
+    rule_id: NAME-PII-014
+    tokens: [bank account, account number, acct number, accountno, iban, bank acct, acctno]
+  ROUTING_NUMBER:
+    classification: FINANCIAL_INFORMATION
+    rule_id: NAME-PII-015
+    tokens: [routing number, routing, aba, aba number, routingno]
+  CREDIT_CARD_NUMBER:
+    classification: FINANCIAL_INFORMATION
+    rule_id: NAME-PII-016
+    tokens: [credit card, card number, ccnum, cc number, pan, cardnumber, creditcard]
+  IP_ADDRESS:
+    classification: ONLINE_IDENTIFIER
+    rule_id: NAME-PII-017
+    tokens: [ip, ip address, ipaddress, ipaddr, client ip, source ip]
+  DEVICE_ID:
+    classification: DEVICE_IDENTIFIER
+    rule_id: NAME-PII-018
+    tokens: [device id, deviceid, imei, udid, mac address, macaddress, device serial]
+  USERNAME:
+    classification: ONLINE_IDENTIFIER
+    rule_id: NAME-PII-019
+    tokens: [username, user name, login, loginname, userid, user id, account name, screenname]
+  GEOLOCATION:
+    classification: LOCATION_INFORMATION
+    rule_id: NAME-PII-020
+    tokens: [latitude, longitude, lat, lon, lng, geolocation, geo location, coordinates, gps]
+
+  PATIENT_ID:
+    classification: PHI
+    rule_id: NAME-PHI-001
+    tokens: [patient id, patientid, pat id, patno, patient number, patient identifier]
+  MEDICAL_RECORD_NUMBER:
+    classification: PHI
+    rule_id: NAME-PHI-002
+    tokens: [mrn, medical record number, medical record no, medicalrecord, patient record number, med rec no, record number]
+  MEMBER_ID:
+    classification: PHI
+    rule_id: NAME-PHI-003
+    tokens: [member id, memberid, health plan id, healthplanid, member number, memberno]
+  SUBSCRIBER_ID:
+    classification: PHI
+    rule_id: NAME-PHI-004
+    tokens: [subscriber id, subscriberid, beneficiary id, beneficiary number, subscriber number]
+  CLAIM_ID:
+    classification: PHI
+    rule_id: NAME-PHI-005
+    tokens: [claim id, claimid, claim number, claimno, claim ref]
+  ENCOUNTER_ID:
+    classification: PHI
+    rule_id: NAME-PHI-006
+    tokens: [encounter id, encounterid, visit id, visitid, encounter number]
+  NPI:
+    classification: PHI
+    rule_id: NAME-PHI-007
+    tokens: [npi, provider id, providerid, rendering provider, national provider identifier, npi number]
+  DIAGNOSIS:
+    classification: HEALTH_INFORMATION
+    rule_id: NAME-PHI-008
+    tokens: [diagnosis, dx, diagnosis code, icd, icd10, icd 10, primary diagnosis, dx code]
+  PROCEDURE:
+    classification: HEALTH_INFORMATION
+    rule_id: NAME-PHI-009
+    tokens: [procedure, procedure code, cpt, cpt code, hcpcs, proc code]
+  MEDICATION:
+    classification: HEALTH_INFORMATION
+    rule_id: NAME-PHI-010
+    tokens: [medication, drug, prescription, rx, ndc, medication name, drug name]
+  LAB_RESULT:
+    classification: HEALTH_INFORMATION
+    rule_id: NAME-PHI-011
+    tokens: [lab result, labresult, loinc, lab value, test result, specimen]
+  CLINICAL_NOTES:
+    classification: HEALTH_INFORMATION
+    rule_id: NAME-PHI-012
+    tokens: [clinical notes, notes, note text, chief complaint, progress note, physician notes]

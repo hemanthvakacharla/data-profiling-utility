@@ -1,0 +1,38 @@
+# Example local override. Copy, edit, and pass values via CLI flags or merge
+# into config/default.yaml. NEVER put tokens, passwords, or secrets in here.
+connection:
+  server: "example.datawarehouse.fabric.microsoft.com"
+  database: "HealthcareWarehouse"
+  query_timeout_seconds: 180
+
+authentication:
+  mode: interactive_browser   # or azure_cli
+  tenant_id: null             # pin your Entra tenant if you have multiple
+  client_id: null
+
+scan:
+  include_schemas: ["claims", "member"]
+  exclude_schemas: ["sys", "INFORMATION_SCHEMA", "staging"]
+  include_tables: ["*"]
+  exclude_tables: ["*_audit", "*_tmp"]
+  include_views: false
+
+sampling:
+  enabled: true
+  default_rows: 500       # keep small: privacy-by-design
+  maximum_rows: 5000
+  maximum_text_length: 500
+  store_samples: false    # must stay false
+
+detection:
+  fuzzy_match_threshold: 85
+  minimum_regex_match_percentage: 60
+  confidence_threshold: 50
+
+security:
+  allow_masked_examples: false
+  store_raw_values: false   # enforced false regardless
+  log_sql_queries: false    # turn on only when debugging, never in prod
+
+output:
+  formats: ["csv", "json", "html"]

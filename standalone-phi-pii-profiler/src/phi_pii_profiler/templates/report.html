@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PHI/PII Scan Report {{ manifest.get("run_id", "") }}</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --fg: #1c2733; --muted: #5a6672; --card: #ffffff;
+    --border: #dde2e8; --accent: #274b8f;
+    --crit: #b0182b; --high: #d64b17; --med: #c99000; --low: #2e8b57; --info: #6b7885;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 2rem 1.25rem; background: var(--bg); color: var(--fg);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.15rem; margin: 2rem 0 .75rem; padding-bottom: .35rem; border-bottom: 2px solid var(--border); }
+  .sub { color: var(--muted); margin: 0 0 1.5rem; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+  .grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .kpi { text-align: center; padding: 1rem .5rem; }
+  .kpi .n { font-size: 1.9rem; font-weight: 700; display: block; }
+  .kpi .l { color: var(--muted); font-size: .82rem; text-transform: uppercase; letter-spacing: .04em; }
+  dl.meta { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0; }
+  dl.meta dt { color: var(--muted); }
+  dl.meta dd { margin: 0; word-break: break-all; }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: #eef1f5; position: sticky; top: 0; font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; }
+  .scroll { overflow-x: auto; }
+  tr:nth-child(even) td { background: #fafbfc; }
+  .badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .74rem; font-weight: 600; color: #fff; white-space: nowrap; }
+  .r-CRITICAL { background: var(--crit); } .r-HIGH { background: var(--high); }
+  .r-MEDIUM { background: var(--med); } .r-LOW { background: var(--low); }
+  .r-INFORMATIONAL { background: var(--info); }
+  .bar { display: flex; align-items: center; gap: .6rem; margin: .3rem 0; }
+  .bar .lbl { flex: 0 0 155px; color: var(--muted); font-size: .85rem; }
+  .bar .track { flex: 1; background: #eef1f5; border-radius: 4px; overflow: hidden; height: 16px; }
+  .bar .fill { height: 100%; background: var(--accent); }
+  .bar .val { flex: 0 0 34px; text-align: right; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); font-style: italic; }
+  code { background: #eef1f5; padding: .05rem .3rem; border-radius: 3px; }
+  footer { color: var(--muted); font-size: .8rem; margin-top: 2.5rem; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PHI / PII Data Profiling Report</h1>
+  <p class="sub">Run <code>{{ manifest.get("run_id", "—") }}</code></p>
+
+  {# ---- Scan summary ---- #}
+  <h2>Scan summary</h2>
+  <div class="card">
+    <dl class="meta">
+      <dt>Server</dt><dd>{{ manifest.get("server", "—") }}</dd>
+      <dt>Database</dt><dd>{{ manifest.get("database", "—") }}</dd>
+      <dt>Run ID</dt><dd>{{ manifest.get("run_id", "—") }}</dd>
+      <dt>Started</dt><dd>{{ manifest.get("scan_started_at", "—") }}</dd>
+      <dt>Completed</dt><dd>{{ manifest.get("scan_completed_at", "—") }}</dd>
+    </dl>
+  </div>
+
+  {# ---- Counts ---- #}
+  <h2>Counts</h2>
+  <div class="grid">
+    <div class="card kpi"><span class="n">{{ n_schemas }}</span><span class="l">Schemas</span></div>
+    <div class="card kpi"><span class="n">{{ n_tables }}</span><span class="l">Tables</span></div>
+    <div class="card kpi"><span class="n">{{ n_columns }}</span><span class="l">Columns</span></div>
+    <div class="card kpi"><span class="n" style="color:var(--high)">{{ n_pii }}</span><span class="l">Probable PII</span></div>
+    <div class="card kpi"><span class="n" style="color:var(--crit)">{{ n_phi }}</span><span class="l">Probable PHI</span></div>
+  </div>
+
+  {# ---- Confidence distribution ---- #}
+  <h2>Confidence distribution</h2>
+  <div class="card">
+    {% set band_total = band_distribution.values() | sum %}
+    {% if band_total %}
+      {% for band, count in band_distribution | dictsort %}
+      <div class="bar">
+        <span class="lbl">{{ band }}</span>
+        <span class="track"><span class="fill" style="width: {{ (100 * count / band_total) | round(1) }}%"></span></span>
+        <span class="val">{{ count }}</span>
+      </div>
+      {% endfor %}
+    {% else %}<p class="empty">No columns scanned.</p>{% endif %}
+  </div>
+
+  {# ---- Risk distribution ---- #}
+  <h2>Risk distribution</h2>
+  <div class="card">
+    {% set risk_total = risk_distribution.values() | sum %}
+    {% if risk_total %}
+      {% for risk, count in risk_distribution | dictsort %}
+      <div class="bar">
+        <span class="lbl"><span class="badge r-{{ risk }}">{{ risk }}</span></span>
+        <span class="track"><span class="fill r-{{ risk }}" style="width: {{ (100 * count / risk_total) | round(1) }}%; background: currentColor"></span></span>
+        <span class="val">{{ count }}</span>
+      </div>
+      {% endfor %}
+    {% else %}<p class="empty">No columns scanned.</p>{% endif %}
+  </div>
+
+  {# ---- Table-level findings ---- #}
+  <h2>Table-level findings</h2>
+  {% if findings %}
+    {% for f in findings %}
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem">
+        <strong>{{ f.schema_name }}.{{ f.table_name }}</strong>
+        <span class="badge r-{{ f.combined_risk }}">{{ f.combined_risk }}</span>
+      </div>
+      <p style="margin:.6rem 0 .4rem">{{ f.narrative }}</p>
+      {% if f.contributing_columns %}
+        <p style="margin:.2rem 0"><span class="l" style="color:var(--muted)">Contributing columns:</span>
+        {% for c in f.contributing_columns %}<code>{{ c }}</code>{% if not loop.last %} {% endif %}{% endfor %}</p>
+      {% endif %}
+      {% if f.quasi_identifier_groups %}
+        <p style="margin:.2rem 0"><span style="color:var(--muted)">Quasi-identifier groups:</span>
+        {% for g in f.quasi_identifier_groups %}<code>{{ g }}</code>{% if not loop.last %} {% endif %}{% endfor %}</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+  {% else %}<div class="card"><p class="empty">No table-level findings.</p></div>{% endif %}
+
+  {# ---- Column findings ---- #}
+  <h2>Column findings</h2>
+  <div class="card scroll">
+    <table>
+      <thead><tr>
+        <th>Column</th><th>Classification</th><th>Sensitive type</th>
+        <th>Conf.</th><th>Band</th><th>Risk</th><th>Evidence</th><th>Recommended action</th>
+      </tr></thead>
+      <tbody>
+      {% for c in columns %}
+        <tr>
+          <td><code>{{ c.schema_name }}.{{ c.table_name }}.{{ c.column_name }}</code></td>
+          <td>{{ c.classification }}</td>
+          <td>{{ c.sensitive_type }}</td>
+          <td style="text-align:right">{{ c.confidence_score }}</td>
+          <td>{{ c.confidence_band }}</td>
+          <td><span class="badge r-{{ c.privacy_risk_level }}">{{ c.privacy_risk_level }}</span></td>
+          <td>{{ c.evidence_summary }}</td>
+          <td>{{ c.recommended_action }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="empty">No columns scanned.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {# ---- Recommended actions rollup ---- #}
+  <h2>Recommended actions</h2>
+  <div class="card">
+    {% set actions = {} %}
+    {% for c in columns %}{% if actions.update({c.recommended_action: actions.get(c.recommended_action, 0) + 1}) %}{% endif %}{% endfor %}
+    {% if actions %}
+      {% for action, count in actions | dictsort %}
+      <div class="bar"><span class="lbl">{{ action }}</span>
+        <span class="track"><span class="fill" style="width: {{ (100 * count / columns | length) | round(1) }}%"></span></span>
+        <span class="val">{{ count }}</span></div>
+      {% endfor %}
+    {% else %}<p class="empty">None.</p>{% endif %}
+  </div>
+
+  {# ---- Skipped columns ---- #}
+  <h2>Skipped columns</h2>
+  <div class="card">
+    {% if skipped %}
+      <div class="scroll"><table>
+        <thead><tr><th>Column</th><th>Reason</th></tr></thead>
+        <tbody>
+        {% for s in skipped %}
+          <tr>
+            {% if s is mapping %}
+              <td><code>{{ s.get("column", s.get("name", "—")) }}</code></td>
+              <td>{{ s.get("reason", "—") }}</td>
+            {% else %}
+              <td colspan="2"><code>{{ s }}</code></td>
+            {% endif %}
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    {% else %}<p class="empty">None.</p>{% endif %}
+  </div>
+
+  {# ---- Safe errors ---- #}
+  <h2>Errors (safe)</h2>
+  <div class="card">
+    {% if errors %}
+      <div class="scroll"><table>
+        <thead><tr><th>Column</th><th>Status</th><th>Message</th></tr></thead>
+        <tbody>
+        {% for e in errors %}
+          <tr>
+            <td><code>{{ e.schema_name }}.{{ e.table_name }}.{{ e.column_name }}</code></td>
+            <td>{{ e.error_status }}</td>
+            <td>{{ e.error_message_safe }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    {% else %}<p class="empty">No errors reported.</p>{% endif %}
+  </div>
+
+  <footer>Generated by phi-pii-profiler. Contains only masked patterns and aggregates — no raw sampled values.</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend + engine tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install engine (standalone-phi-pii-profiler)
+        working-directory: standalone-phi-pii-profiler
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Generate synthetic test data (gitignored, regenerated here)
+        working-directory: standalone-phi-pii-profiler
+        run: python scripts/generate_synthetic_data.py
+
+      - name: Engine tests
+        working-directory: standalone-phi-pii-profiler
+        run: python -m pytest -q
+
+      - name: Install API deps
+        working-directory: data-profiling-utility/api
+        run: pip install -r requirements-dev.txt
+
+      - name: API + LamLog + profiling tests
+        working-directory: data-profiling-utility/api
+        run: python -m pytest -q
+
+  frontend:
+    name: Frontend build + lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: data-profiling-utility/web/package-lock.json
+
+      - name: Install
+        working-directory: data-profiling-utility/web
+        run: npm ci
+
+      - name: Lint
+        working-directory: data-profiling-utility/web
+        run: npm run lint
+
+      - name: Build
+        working-directory: data-profiling-utility/web
+        run: npm run build

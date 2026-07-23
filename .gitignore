@@ -4,6 +4,7 @@
 /*
 !/.gitignore
 !/README.md
+!/.github/
 !/data-profiling-utility/
 !/standalone-phi-pii-profiler/
 !/documentation/

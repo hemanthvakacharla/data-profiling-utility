@@ -4,10 +4,17 @@
 /*
 !/.gitignore
 !/README.md
-!/.github/
 !/data-profiling-utility/
 !/standalone-phi-pii-profiler/
 !/documentation/
+
+# Keep ONLY our own CI workflow from the shared root .github/ (the rest of
+# .github/ belongs to the unrelated bundled Capital One project).
+!/.github/
+/.github/*
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/ci.yml
 
 # ── Build / dependency / cache artifacts (never commit) ─────────────────────
 **/.venv/

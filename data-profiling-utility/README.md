@@ -47,23 +47,36 @@ No SQL Server or ODBC driver required. After signing in:
 You'll see live PHI/PII findings (SSN, email, MRN, NPI, diagnosis, …) with confidence, risk, masked evidence, and cross-column quasi-identifier findings — all produced by the real detection engine on in-memory synthetic data. False-positive traps (e.g. a 9-digit `order_number`) correctly stay unconfirmed.
 
 ### Two-process dev mode (hot reload, optional)
-Only if you want frontend hot-reload while editing. Needs **two terminals, both left running**:
+Only if you want frontend hot-reload while editing. Needs **two terminals, both left running**.
 
+macOS / Linux:
 ```bash
 # terminal 1 — backend
 cd api && python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt && pip install -e ../../standalone-phi-pii-profiler
 uvicorn dpu.app:create_app --factory --reload --port 8000
-
 # terminal 2 — frontend (Vite dev server + /api proxy to :8000)
 cd web && npm install && npm run dev      # http://localhost:5173
+```
+
+Windows (PowerShell):
+```powershell
+# terminal 1 — backend
+cd api ; python -m venv .venv ; .\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt ; pip install -e ..\..\standalone-phi-pii-profiler
+python -m uvicorn dpu.app:create_app --factory --reload --port 8000
+# terminal 2 — frontend
+cd web ; npm install ; npm run dev
 ```
 
 For real MFA instead of dev sign-in, set the `DPU_ENTRA_*` vars (below) and use **Sign in with Microsoft**.
 
 ## Tests
 ```bash
-cd api && source .venv/bin/activate && python -m pytest -q          # 38 tests
+# macOS/Linux
+cd api && source .venv/bin/activate && python -m pytest -q          # 48 tests
+# Windows (PowerShell)
+cd api ; .\.venv\Scripts\Activate.ps1 ; python -m pytest -q
 ```
 Covers LamLog (structured events, correlation/run propagation, redaction, safe failure), auth (dev-login, session, 401 guards, prod bypass-block), connection test (success + safe failure), discovery (databases/objects with a fake connection), correlation-ID tracing, and no-secrets-in-logs.
 

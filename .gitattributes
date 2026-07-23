@@ -1,0 +1,14 @@
+# Normalize line endings so the repo works on both Windows and Unix.
+* text=auto
+
+# Bash scripts must stay LF even when checked out on Windows (Git Bash / WSL).
+*.sh text eol=lf
+
+# PowerShell is happiest with CRLF on Windows.
+*.ps1 text eol=crlf
+
+# Binary assets — never touch.
+*.png binary
+*.keras binary
+*.parquet binary
+*.avro binary

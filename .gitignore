@@ -3,6 +3,7 @@
 # ignore everything at the workspace root, then re-include only what belongs.
 /*
 !/.gitignore
+!/.gitattributes
 !/README.md
 !/data-profiling-utility/
 !/standalone-phi-pii-profiler/

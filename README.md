@@ -14,22 +14,33 @@ The app depends on the engine as a **sibling folder**, so keep them together.
 
 ## Run it (one command, no SQL Server needed)
 
+**macOS / Linux:**
 ```bash
 cd data-profiling-utility
 ./run.sh
 ```
 
-Open http://localhost:8000 → **Developer sign-in** → **Load demo environment** → pick a database → select a table → **Configure Profiling → Run**. You'll see live PHI/PII findings on synthetic data. Prereqs: **Python 3.11+**, **Node 18+**.
+**Windows (PowerShell):**
+```powershell
+cd data-profiling-utility
+powershell -ExecutionPolicy Bypass -File .\run.ps1
+```
+
+Open http://localhost:8000 → **Developer sign-in** → **Load demo environment** → pick a database → select a table → **Configure Profiling → Run**. You'll see live PHI/PII findings on synthetic data. Prereqs: **Python 3.11+**, **Node 18+** (on Windows, the “Add to PATH” installers for both).
+
+The app code is cross-platform; only the launcher differs (`run.sh` vs `run.ps1`). Demo mode needs no SQL Server or ODBC driver on any OS.
 
 ## Set up on a new system (after cloning)
 
 ```bash
 git clone <your-remote-url> data-profiling-utility-repo
 cd data-profiling-utility-repo/data-profiling-utility
-./run.sh          # creates the venv, installs deps, builds the UI, starts on :8000
+./run.sh                                              # macOS / Linux
+# Windows (PowerShell):
+#   powershell -ExecutionPolicy Bypass -File .\run.ps1
 ```
 
-`run.sh` handles everything (Python venv + pip, `npm install`, frontend build). For real SQL Server / Entra instead of demo mode, install **Microsoft ODBC Driver 18** and set the `DPU_ENTRA_*` vars — see [`data-profiling-utility/README.md`](data-profiling-utility/README.md) and `api/.env.example`.
+The launcher handles everything (Python venv + pip, `npm install`, frontend build) and serves the app on :8000. For real SQL Server / Entra instead of demo mode, install **Microsoft ODBC Driver 18 for SQL Server** (Windows: the MSI from Microsoft; macOS/Linux: Homebrew/apt) and set the `DPU_ENTRA_*` vars — see [`data-profiling-utility/README.md`](data-profiling-utility/README.md) and `api/.env.example`. **Demo mode needs neither**, on any OS.
 
 ## Tests
 

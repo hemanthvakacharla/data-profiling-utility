@@ -81,28 +81,40 @@ def test_trailing_semicolon_tolerated() -> None:
     assert_safe_query("SELECT TOP (5) [a] FROM [dbo].[t];")
 
 
-@pytest.mark.parametrize(
-    "ident",
-    [
-        "a];DROP TABLE t--",
-        "a;b",
-        "a[b",
-        "a]b",
-        "1abc",
-        "",
-        "col--x",
-        "col'x",
-        None,
-    ],
-)
-def test_unsafe_identifiers_rejected(ident: str | None) -> None:
+@pytest.mark.parametrize("ident", ["", "   ", None, "a\x00b", "a\nb", "a\rb", "x" * 129])
+def test_illegal_identifiers_rejected(ident: str | None) -> None:
+    """Empty, control-character, and over-long identifiers are still rejected."""
     with pytest.raises(UnsafeQueryError):
         quote_identifier(ident)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
     ("ident", "expected"),
-    [("email", "[email]"), ("Member Id", "[Member Id]"), ("_x1", "[_x1]")],
+    [
+        ("email", "[email]"),
+        ("Member Id", "[Member Id]"),
+        ("_x1", "[_x1]"),
+        # real-world names that used to be REJECTED and made tables unprofilable
+        ("order-details", "[order-details]"),
+        ("2024_sales", "[2024_sales]"),
+        ("dbo$tmp", "[dbo$tmp]"),
+        ("Order#1", "[Order#1]"),
+        ("Customer.Ref", "[Customer.Ref]"),
+        ("Ünïcode", "[Ünïcode]"),
+    ],
 )
-def test_safe_identifiers_quoted(ident: str, expected: str) -> None:
+def test_real_world_identifiers_are_quoted_not_rejected(ident: str, expected: str) -> None:
+    assert quote_identifier(ident) == expected
+
+
+@pytest.mark.parametrize(
+    ("ident", "expected"),
+    [
+        ("a]b", "[a]]b]"),                        # closing bracket doubled
+        ("a];DROP TABLE t--", "[a]];DROP TABLE t--]"),
+    ],
+)
+def test_injection_attempts_are_escaped_not_executed(ident: str, expected: str) -> None:
+    """Inside brackets only ']' is special; doubling it neutralises injection —
+    the payload becomes one literal identifier, not extra SQL."""
     assert quote_identifier(ident) == expected

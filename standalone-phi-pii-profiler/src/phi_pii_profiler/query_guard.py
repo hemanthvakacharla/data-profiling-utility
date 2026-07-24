@@ -13,14 +13,27 @@ _FORBIDDEN = {
     "SP_", "XP_", "--", "/*", "*/",
 }
 
-_IDENT_OK = re.compile(r"^[A-Za-z_][A-Za-z0-9_ ]*$")
+# Characters that can never appear in a bracket-quoted identifier.
+_ILLEGAL_IDENT_CHARS = ("\x00", "\r", "\n")
+_MAX_IDENT_LEN = 128  # SQL Server sysname limit
 
 
 def quote_identifier(name: str) -> str:
-    """Bracket-quote a SQL identifier after validating it. Rejects brackets,
-    semicolons, and anything not matching a conservative identifier pattern."""
-    if name is None or not _IDENT_OK.match(name):
-        raise UnsafeQueryError(f"unsafe identifier rejected: {name!r}")
+    """Safely bracket-quote a SQL Server identifier.
+
+    Inside [brackets] the ONLY character with special meaning is ']', which is
+    escaped by doubling. So we escape rather than reject: real-world names such
+    as 'order-details', '2024_sales', 'dbo$tmp', 'Order#1' and non-ASCII names
+    are all legal and must profile successfully. We still reject nulls/newlines
+    (which could break out of a statement) and over-long names.
+    """
+    if name is None or not str(name).strip():
+        raise UnsafeQueryError("empty identifier rejected")
+    name = str(name)
+    if any(ch in name for ch in _ILLEGAL_IDENT_CHARS):
+        raise UnsafeQueryError("identifier contains illegal control characters")
+    if len(name) > _MAX_IDENT_LEN:
+        raise UnsafeQueryError(f"identifier exceeds {_MAX_IDENT_LEN} characters")
     return "[" + name.replace("]", "]]") + "]"
 
 

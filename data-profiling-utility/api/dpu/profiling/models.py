@@ -30,7 +30,10 @@ class RunStatus(BaseModel):
     phase: str | None = None
     objects_total: int = 0
     objects_completed: int = 0
+    objects_failed: int = 0
     percent: int = 0
+    # per-table outcome so a partial failure is visible, not hidden
+    table_statuses: list[dict] = []
     started_at: str | None = None
     completed_at: str | None = None
     server: str | None = None

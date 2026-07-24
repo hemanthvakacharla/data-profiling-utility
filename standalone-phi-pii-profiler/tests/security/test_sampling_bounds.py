@@ -106,10 +106,23 @@ def test_nulls_are_dropped() -> None:
     assert sampler.sample_column(_meta()) == ["a"]
 
 
-def test_unsafe_column_name_cannot_build_query() -> None:
+def test_injection_column_name_is_escaped_and_still_blocked() -> None:
+    """Defense in depth: the payload is escaped into ONE literal identifier, and
+    the query guard additionally refuses to execute a query containing ';'/'--'."""
     from phi_pii_profiler.exceptions import UnsafeQueryError
+    from phi_pii_profiler.query_guard import assert_safe_query
 
     cfg = load_config()
     sampler = SafeSampler(FakeConn(), cfg, {})
+    q = sampler._build_query(_meta(column_name="a];DROP TABLE t--"), 10)
+    assert "[a]];DROP TABLE t--]" in q, "']' must be doubled, neutralising the payload"
     with pytest.raises(UnsafeQueryError):
-        sampler.sample_column(_meta(column_name="a];DROP TABLE t--"))
+        assert_safe_query(q)
+
+
+def test_real_world_column_names_now_sample(sampler_and_conn) -> None:
+    """Names that used to be rejected must now profile successfully."""
+    sampler, conn, _ = sampler_and_conn
+    for name in ("order-details", "2024_sales", "dbo$tmp", "Order#1", "Ünïcode"):
+        sampler.sample_column(_meta(column_name=name))
+    assert len(conn.queries) == 5

@@ -6,6 +6,7 @@ azure-identity is imported lazily so the detection pipeline/tests do not require
 from __future__ import annotations
 
 import struct
+import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -38,9 +39,47 @@ class AccessToken:
         return struct.pack("<i", len(token_bytes)) + token_bytes
 
 
-def acquire_token(auth: AuthConfig) -> AccessToken:
-    """Acquire a SQL access token via interactive browser MFA or Azure CLI."""
-    credential: Any
+# Process-wide caches so the user signs in ONCE per session.
+# Reusing the credential object is what lets azure-identity/MSAL renew silently;
+# creating a new credential per call forced a fresh interactive MFA every time.
+_credential_cache: dict[tuple, Any] = {}
+_token_cache: dict[tuple, tuple[AccessToken, float]] = {}
+_EXPIRY_SKEW_SECONDS = 300  # renew 5 minutes before actual expiry
+
+
+def clear_token_cache() -> None:
+    """Drop cached credentials/tokens (used on sign-out)."""
+    _credential_cache.clear()
+    _token_cache.clear()
+
+
+def acquire_token(auth: AuthConfig, force_refresh: bool = False) -> AccessToken:
+    """Acquire a SQL access token, reusing a cached token/credential when valid.
+
+    One interactive sign-in per process; later calls are served from cache or
+    renewed silently by the retained credential."""
+    key = (auth.mode, auth.tenant_id, auth.client_id)
+    now = time.time()
+
+    if not force_refresh:
+        cached = _token_cache.get(key)
+        if cached and (cached[1] - now) > _EXPIRY_SKEW_SECONDS:
+            _logger.debug("Reusing cached SQL access token")
+            return cached[0]
+
+    credential: Any = _credential_cache.get(key)
+    try:
+        if credential is not None:
+            # retained credential -> silent renewal, no new MFA prompt
+            token = credential.get_token(_SQL_SCOPE)
+            access = AccessToken(_raw=token.token)
+            _token_cache[key] = (access, float(getattr(token, "expires_on", now + 3600)))
+            return access
+    except Exception as exc:  # pragma: no cover - falls back to a fresh sign-in
+        _logger.warning("Silent token renewal failed (%s); re-authenticating",
+                        type(exc).__name__)
+        _credential_cache.pop(key, None)
+
     try:
         if auth.mode == "interactive_browser":
             from azure.identity import InteractiveBrowserCredential
@@ -58,9 +97,13 @@ def acquire_token(auth: AuthConfig) -> AccessToken:
         else:
             raise AuthenticationError(f"unsupported authentication mode: {auth.mode}")
 
-        _logger.info("Acquiring SQL access token via %s", auth.mode)
+        _logger.info("Acquiring SQL access token via %s (interactive sign-in)", auth.mode)
         token = credential.get_token(_SQL_SCOPE)
-        return AccessToken(_raw=token.token)
+        access = AccessToken(_raw=token.token)
+        # retain BOTH so subsequent calls are silent (no MFA prompt per click)
+        _credential_cache[key] = credential
+        _token_cache[key] = (access, float(getattr(token, "expires_on", now + 3600)))
+        return access
     except AuthenticationError:
         raise
     except ImportError as exc:  # pragma: no cover - environment dependent

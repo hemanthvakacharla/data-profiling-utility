@@ -22,8 +22,10 @@ class RunRecord:
     correlation_id: str | None = None
     user_id: str | None = None
     error_message_safe: str | None = None
+    objects_failed: int = 0
     columns: list[dict[str, Any]] = field(default_factory=list)
     findings: list[dict[str, Any]] = field(default_factory=list)
+    table_statuses: list[dict[str, Any]] = field(default_factory=list)
     summary: dict[str, Any] = field(default_factory=dict)
 
     @property

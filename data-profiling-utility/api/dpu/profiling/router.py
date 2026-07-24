@@ -20,6 +20,7 @@ def _status(rec) -> dict:
     return RunStatus(
         run_id=rec.run_id, status=rec.status, phase=rec.phase,
         objects_total=rec.objects_total, objects_completed=rec.objects_completed,
+        objects_failed=rec.objects_failed, table_statuses=rec.table_statuses,
         percent=rec.percent, started_at=rec.started_at, completed_at=rec.completed_at,
         server=rec.server, database=rec.database, error_message_safe=rec.error_message_safe,
         correlation_id=rec.correlation_id,
@@ -67,7 +68,8 @@ def run_results(run_id: str, request: Request, user: AuthUser = Depends(require_
     rec = request.app.state.run_store.get(run_id)
     if not rec:
         raise ApiError(ErrorCode.VALIDATION_ERROR, "Run not found", http_status=404)
-    if rec.status != "completed":
+    # partially_completed runs still have real results for the tables that worked
+    if rec.status not in ("completed", "partially_completed"):
         raise ApiError(ErrorCode.PROFILE_EXECUTION_FAILED,
                        f"Run is '{rec.status}', results not ready", http_status=409)
     results = RunResults(run_id=run_id, summary=RunSummary(**rec.summary),

@@ -73,22 +73,40 @@ def execute_run(store: RunStore, lamlog: LamLog, connection_factory, settings,
 
         columns: list[dict[str, Any]] = []
         findings: list[dict[str, Any]] = []
+        table_statuses: list[dict[str, Any]] = []
         rows_evaluated = 0
         done = 0
+        failed = 0
         for (schema, table), metas in by_table.items():
             store.update(run_id, phase=f"profiling {schema}.{table}")
             lamlog.info(EventType.SCHEMA_DISCOVERY_COMPLETED, "profile-table", correlation_id=cid,
                         run_id=run_id, server=req.server, database=req.database,
                         db_schema=schema, object_name=table, phase="table_started")
-            result = Orchestrator(engine_cfg, rules, run_id).run(metas, sample_fn=sample_fn)
-            for cr in result.column_results:
-                d = cr.model_dump(mode="json")
-                columns.append(d)
-                rows_evaluated += d.get("sample_count", 0) or 0
-            for tf in result.table_findings:
-                findings.append(tf.model_dump(mode="json"))
+            # PER-TABLE ISOLATION: one failing table must never abort the run or
+            # discard results already produced for other tables.
+            try:
+                result = Orchestrator(engine_cfg, rules, run_id).run(metas, sample_fn=sample_fn)
+                for cr in result.column_results:
+                    d = cr.model_dump(mode="json")
+                    columns.append(d)
+                    rows_evaluated += d.get("sample_count", 0) or 0
+                for tf in result.table_findings:
+                    findings.append(tf.model_dump(mode="json"))
+                table_statuses.append({"schema_name": schema, "table": table,
+                                       "status": "completed", "error": None})
+            except Exception as table_exc:
+                failed += 1
+                _cat, msg = safe_error(table_exc)
+                table_statuses.append({"schema_name": schema, "table": table,
+                                       "status": "failed", "error": msg})
+                lamlog.error(EventType.PROFILING_RUN_FAILED, "profile-table", error=table_exc,
+                             correlation_id=cid, run_id=run_id, server=req.server,
+                             database=req.database, db_schema=schema, object_name=table,
+                             status="table_failed")
             done += 1
-            store.update(run_id, objects_completed=done)
+            # INCREMENTAL PERSISTENCE: save after every table, not at the end.
+            store.update(run_id, objects_completed=done, objects_failed=failed,
+                         columns=columns, findings=findings, table_statuses=table_statuses)
 
         summary = _summarize(columns, findings, req.options.confidence_threshold,
                              len(by_table), rows_evaluated, started)
@@ -97,13 +115,23 @@ def execute_run(store: RunStore, lamlog: LamLog, connection_factory, settings,
             lamlog.info(EventType.PHI_PII_FINDING, "profile", correlation_id=cid, run_id=run_id,
                         server=req.server, database=req.database, records_evaluated=rows_evaluated,
                         status=f"{sensitive}_sensitive_columns")
-        store.update(run_id, status="completed", phase="completed",
+        # A run with some failed tables is "partially_completed", not "failed":
+        # the successful tables' results are real and must remain available.
+        if failed == 0:
+            final_status = "completed"
+        elif failed < len(by_table):
+            final_status = "partially_completed"
+        else:
+            final_status = "failed"
+        summary["tables_failed"] = failed
+        store.update(run_id, status=final_status, phase=final_status,
                      completed_at=datetime.now(timezone.utc).isoformat(),
-                     columns=columns, findings=findings, summary=summary)
+                     columns=columns, findings=findings, summary=summary,
+                     table_statuses=table_statuses, objects_failed=failed)
         lamlog.info(EventType.PROFILING_RUN_COMPLETED, "profile", correlation_id=cid, run_id=run_id,
-                    server=req.server, database=req.database, status="completed",
-                    objects_completed=done, records_evaluated=rows_evaluated,
-                    duration_ms=summary["duration_ms"])
+                    server=req.server, database=req.database, status=final_status,
+                    objects_completed=done, objects_failed=failed,
+                    records_evaluated=rows_evaluated, duration_ms=summary["duration_ms"])
         try:
             conn.close()
         except Exception:

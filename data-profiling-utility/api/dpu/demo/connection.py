@@ -14,6 +14,12 @@ _SAMPLE_RE = re.compile(
     r"TOP\s*\(\s*(\d+)\s*\).*?\[([^\]]+)\]\s+AS\s+val\s+FROM\s+\[([^\]]+)\]\.\[([^\]]+)\]",
     re.IGNORECASE | re.DOTALL,
 )
+# batched multi-column sampling: SELECT TOP (n) [c1], [c2] FROM [schema].[table]
+_BATCH_RE = re.compile(
+    r"TOP\s*\(\s*(\d+)\s*\)\s+(.+?)\s+FROM\s+\[([^\]]+)\]\.\[([^\]]+)\]\s*$",
+    re.IGNORECASE | re.DOTALL,
+)
+_COL_RE = re.compile(r"\[([^\]]+)\]")
 
 
 class DemoConnection:
@@ -45,6 +51,12 @@ class DemoConnection:
             n, col, schema, table = int(m.group(1)), m.group(2), m.group(3), m.group(4)
             rows = self.catalog[self.database]["tables"].get((schema, table), [])
             return [{"val": r[col]} for r in rows[:n] if r.get(col) is not None]
+        b = _BATCH_RE.search(q)
+        if b:
+            n, cols_part, schema, table = int(b.group(1)), b.group(2), b.group(3), b.group(4)
+            cols = _COL_RE.findall(cols_part)
+            rows = self.catalog[self.database]["tables"].get((schema, table), [])
+            return [{c: r.get(c) for c in cols} for r in rows[:n]]
         return []
 
     def _columns(self) -> list[dict[str, Any]]:

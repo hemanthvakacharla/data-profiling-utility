@@ -48,6 +48,72 @@ class SafeSampler:
         # TOP (n) with a validated integer literal; explicit column; NOT NULL filter.
         return f"SELECT TOP ({int(n)}) {col} AS val FROM {schema}.{table} WHERE {col} IS NOT NULL"
 
+    def _build_table_query(self, metas: list[ColumnMetadata], n: int) -> str:
+        """One query for several columns. NOTE: no NOT NULL filter — nulls must be
+        preserved so null_percentage is accurate (filtering made it always ~0)."""
+        schema = quote_identifier(metas[0].schema_name)
+        table = quote_identifier(metas[0].table_name)
+        cols = ", ".join(quote_identifier(m.column_name) for m in metas)
+        return f"SELECT TOP ({int(n)}) {cols} FROM {schema}.{table}"
+
+    def sample_table(
+        self, metas: list[ColumnMetadata], rows: int | None = None
+    ) -> dict[str, list[str | None]]:
+        """Sample many columns with FEW queries instead of one query per column.
+
+        A wide table used to cost one round trip per column (200 columns = 200
+        queries -> timeouts). Columns are batched by sampling.maximum_columns_per_query.
+        Returns {column_name: values}; skipped columns are absent.
+        """
+        s = self.config.sampling
+        n = min(int(rows or s.default_rows), s.maximum_rows)
+        eligible = [m for m in metas if self.should_sample(m)]
+        out: dict[str, list[str | None]] = {}
+        if not eligible:
+            return out
+
+        batch_size = max(1, int(s.maximum_columns_per_query))
+        for i in range(0, len(eligible), batch_size):
+            batch = eligible[i : i + batch_size]
+            query = self._build_table_query(batch, n)
+            try:
+                result = self.conn.execute_query(query)
+            except Exception:
+                # Fall back to per-column so ONE bad column can't lose the batch.
+                recovered = 0
+                for m in batch:
+                    try:
+                        out[m.column_name] = self.sample_column(m, n)
+                        recovered += 1
+                    except Exception:
+                        _logger.warning(
+                            "Skipped column %s.%s.%s (sampling failed)",
+                            m.schema_name, m.table_name, m.column_name,
+                        )
+                if recovered == 0:
+                    # Nothing in the batch could be read: the table (or the
+                    # connection) is unusable. Surface it so the caller marks
+                    # this table failed instead of silently returning empty
+                    # results and hiding a real outage.
+                    raise
+                continue
+            for m in batch:
+                values: list[str | None] = []
+                for row in result:
+                    v = row.get(m.column_name)
+                    if v is None:
+                        values.append(None)  # preserve nulls
+                    else:
+                        sv = str(v)
+                        values.append(sv[: s.maximum_text_length])
+                out[m.column_name] = values
+        _logger.info(
+            "Sampled %d columns of %s.%s using %d queries",
+            len(out), metas[0].schema_name, metas[0].table_name,
+            (len(eligible) + batch_size - 1) // batch_size,
+        )
+        return out
+
     def sample_column(self, meta: ColumnMetadata, rows: int | None = None) -> list[str | None]:
         s = self.config.sampling
         n = min(int(rows or s.default_rows), s.maximum_rows)

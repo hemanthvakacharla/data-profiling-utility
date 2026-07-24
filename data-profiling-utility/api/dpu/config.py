@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     # LamLog store. ":memory:" for dev; a file path to persist.
     lamlog_db_path: str = ":memory:"
 
+    # Local metadata cache (offline browsing). File path persists across restarts.
+    metadata_db_path: str = ":memory:"
+
     def is_prod(self) -> bool:
         return self.environment.lower() in {"prod", "production"}
 

@@ -20,6 +20,8 @@ from .connections.factory import default_connection_factory
 from .connections.router import router as connections_router
 from .discovery.router import router as discovery_router
 from .lamlog import EventType, LamLog, SQLiteStore, new_correlation_id
+from .metadata.router import router as metadata_router
+from .metadata.store import MetadataStore
 from .profiling.router import router as profiling_router
 from .profiling.store import RunStore
 from .web.envelope import ApiError, ErrorCode, err
@@ -49,6 +51,7 @@ def create_app(settings: Settings | None = None, lamlog: LamLog | None = None) -
     app.state.session_manager = SessionManager(settings.session_secret)
     app.state.connection_factory = default_connection_factory
     app.state.run_store = RunStore()
+    app.state.metadata_store = MetadataStore(settings.metadata_db_path)
 
     app.add_middleware(
         CORSMiddleware,
@@ -100,7 +103,7 @@ def create_app(settings: Settings | None = None, lamlog: LamLog | None = None) -
         )
 
     for r in (health_router, auth_router, connections_router, discovery_router,
-              profiling_router, lamlog_router):
+              metadata_router, profiling_router, lamlog_router):
         app.include_router(r)
 
     _mount_frontend(app)

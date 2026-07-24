@@ -85,7 +85,17 @@ def execute_run(store: RunStore, lamlog: LamLog, connection_factory, settings,
             # PER-TABLE ISOLATION: one failing table must never abort the run or
             # discard results already produced for other tables.
             try:
-                result = Orchestrator(engine_cfg, rules, run_id).run(metas, sample_fn=sample_fn)
+                # Batched prefetch: few queries per table instead of one per
+                # column (wide tables used to time out), and nulls are preserved
+                # so null_percentage is accurate.
+                samples = sampler.sample_table(metas, req.options.sample_rows)
+
+                def table_sample_fn(meta, _s=samples):
+                    return _s.get(meta.column_name)
+
+                result = Orchestrator(engine_cfg, rules, run_id).run(
+                    metas, sample_fn=table_sample_fn
+                )
                 for cr in result.column_results:
                     d = cr.model_dump(mode="json")
                     columns.append(d)

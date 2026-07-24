@@ -30,7 +30,10 @@ def test_connection(
                 auth_method=req.auth_mode)
     started = time.perf_counter()
     try:
-        rows = conn.execute_query("SELECT @@VERSION AS version, SUSER_SNAME() AS identity")
+        # NOTE: `identity` is a reserved T-SQL keyword — it MUST be bracket-quoted
+        # as an alias or SQL Server raises "Incorrect syntax near the keyword
+        # 'identity' (156)". Brackets are allowed by query_guard.assert_safe_query.
+        rows = conn.execute_query("SELECT @@VERSION AS version, SUSER_SNAME() AS [identity]")
         latency = int((time.perf_counter() - started) * 1000)
         version = str(rows[0].get("version", "")).splitlines()[0] if rows else None
         identity = rows[0].get("identity") if rows else None

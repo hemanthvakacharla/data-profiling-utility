@@ -41,6 +41,14 @@ class Settings(BaseSettings):
     # Local metadata cache (offline browsing). File path persists across restarts.
     metadata_db_path: str = ":memory:"
 
+    # Microsoft Fabric notebook execution (optional). Disabled by default: with
+    # fabric_enabled False or no workspace id, dpu.fabric.get_executor() returns
+    # the DryRunExecutor and nothing leaves the process.
+    fabric_enabled: bool = False
+    fabric_workspace_id: str = ""
+    fabric_lakehouse_id: str = ""
+    fabric_notebook_ids: dict[str, str] = {}  # notebook name -> Fabric item id
+
     # Durable profiling requests/results (history + chat data source).
     results_db_path: str = ":memory:"
 

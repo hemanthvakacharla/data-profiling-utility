@@ -28,8 +28,11 @@ def start_run(store: RunStore, req: RunRequest, correlation_id: str, user_id: st
 
 
 def execute_run(store: RunStore, lamlog: LamLog, connection_factory, settings,
-                req: RunRequest, run_id: str) -> None:
-    """Synchronous execution (the router runs this in a background thread)."""
+                req: RunRequest, run_id: str, results_store=None) -> None:
+    """Synchronous execution (the router runs this in a background thread).
+
+    `results_store` (optional) persists the request and per-table results durably
+    so they survive restarts and can be queried later by history and chat."""
     from phi_pii_profiler.config import AppConfig, load_config, load_rules
     from phi_pii_profiler.metadata import MetadataDiscovery
     from phi_pii_profiler.models import ColumnMetadata
@@ -41,6 +44,16 @@ def execute_run(store: RunStore, lamlog: LamLog, connection_factory, settings,
     user_id = rec.user_id if rec else None
     started = datetime.now(timezone.utc)
     store.update(run_id, status="running", phase="connecting")
+    if results_store is not None:
+        results_store.create_request(
+            run_id, server=req.server, database_name=req.database,
+            max_rows=req.options.sample_rows, requested_by=user_id, correlation_id=cid,
+            objects_total=len(req.objects), execution_mode="application",
+        )
+        results_store.add_request_objects(
+            run_id, [{"schema_name": o.schema_name, "table": o.table,
+                      "database_name": req.database} for o in req.objects])
+        results_store.update_request(run_id, status="running")
     lamlog.info(EventType.PROFILING_RUN_STARTED, "profile", correlation_id=cid, run_id=run_id,
                 server=req.server, database=req.database, user_id=user_id,
                 objects_completed=0, records_evaluated=0)
@@ -104,11 +117,22 @@ def execute_run(store: RunStore, lamlog: LamLog, connection_factory, settings,
                     findings.append(tf.model_dump(mode="json"))
                 table_statuses.append({"schema_name": schema, "table": table,
                                        "status": "completed", "error": None})
+                if results_store is not None:
+                    # persist THIS table's results immediately (incremental)
+                    table_cols = [c.model_dump(mode="json") for c in result.column_results]
+                    results_store.save_table_result(run_id, req.database, schema, table,
+                                                    table_cols)
+                    results_store.set_object_status(run_id, schema, table, "completed")
             except Exception as table_exc:
                 failed += 1
                 _cat, msg = safe_error(table_exc)
                 table_statuses.append({"schema_name": schema, "table": table,
                                        "status": "failed", "error": msg})
+                if results_store is not None:
+                    results_store.set_object_status(run_id, schema, table, "failed",
+                                                    error_code="TABLE_PROFILE_FAILED", error=msg)
+                    results_store.save_error(run_id, req.database, schema, table, "profiling",
+                                             "TABLE_PROFILE_FAILED", msg, cid)
                 lamlog.error(EventType.PROFILING_RUN_FAILED, "profile-table", error=table_exc,
                              correlation_id=cid, run_id=run_id, server=req.server,
                              database=req.database, db_schema=schema, object_name=table,
@@ -134,6 +158,11 @@ def execute_run(store: RunStore, lamlog: LamLog, connection_factory, settings,
         else:
             final_status = "failed"
         summary["tables_failed"] = failed
+        if results_store is not None:
+            results_store.update_request(
+                run_id, status=final_status,
+                completed_at=datetime.now(timezone.utc).isoformat(),
+                objects_completed=done, objects_failed=failed)
         store.update(run_id, status=final_status, phase=final_status,
                      completed_at=datetime.now(timezone.utc).isoformat(),
                      columns=columns, findings=findings, summary=summary,

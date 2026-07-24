@@ -41,7 +41,10 @@ def create_run(req: RunRequest, request: Request,
     settings = request.app.state.settings
     # run in a background thread so the client can poll status/progress
     threading.Thread(
-        target=execute_run, args=(store, lamlog, factory, settings, req, run_id), daemon=True
+        target=execute_run,
+        args=(store, lamlog, factory, settings, req, run_id,
+              request.app.state.results_store),
+        daemon=True
     ).start()
     return ok(_status(store.get(run_id)), correlation_id)
 

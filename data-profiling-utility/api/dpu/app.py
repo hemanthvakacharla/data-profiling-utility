@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .auth.router import router as auth_router
 from .auth.session import SessionManager
+from .chat.router import router as chat_router
 from .config import Settings, get_settings
 from .connections.factory import default_connection_factory
 from .connections.router import router as connections_router
@@ -23,6 +24,7 @@ from .lamlog import EventType, LamLog, SQLiteStore, new_correlation_id
 from .metadata.router import router as metadata_router
 from .metadata.store import MetadataStore
 from .profiling.router import router as profiling_router
+from .profiling.results_store import ResultsStore
 from .profiling.store import RunStore
 from .web.envelope import ApiError, ErrorCode, err
 from .web.routers.health import router as health_router
@@ -52,6 +54,7 @@ def create_app(settings: Settings | None = None, lamlog: LamLog | None = None) -
     app.state.connection_factory = default_connection_factory
     app.state.run_store = RunStore()
     app.state.metadata_store = MetadataStore(settings.metadata_db_path)
+    app.state.results_store = ResultsStore(settings.results_db_path)
 
     app.add_middleware(
         CORSMiddleware,
@@ -103,7 +106,7 @@ def create_app(settings: Settings | None = None, lamlog: LamLog | None = None) -
         )
 
     for r in (health_router, auth_router, connections_router, discovery_router,
-              metadata_router, profiling_router, lamlog_router):
+              metadata_router, profiling_router, chat_router, lamlog_router):
         app.include_router(r)
 
     _mount_frontend(app)

@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     # Local metadata cache (offline browsing). File path persists across restarts.
     metadata_db_path: str = ":memory:"
 
+    # Durable profiling requests/results (history + chat data source).
+    results_db_path: str = ":memory:"
+
     def is_prod(self) -> bool:
         return self.environment.lower() in {"prod", "production"}
 
